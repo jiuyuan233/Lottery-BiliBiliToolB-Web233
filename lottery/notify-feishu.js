@@ -182,13 +182,15 @@ function extractMetric(patterns, log) {
 // 🎉 中奖检测 — 从日志中检测中奖并提取详情
 // =============================================================================
 function detectWin(log) {
+    // 先剔除否定表述（「未中奖 12 个」会命中 /中奖.*?\d+/ 导致误判为中奖——2026-12-09 修复）
+    const cleaned = (log || '').replace(/未中奖|没有中奖|不中奖/g, '');
     const winKeywords = [
         /恭喜.*?中奖/, /中奖.*?\d+/, /🎉.*?中奖/,
         /恭喜.*?获得/, /获得.*?奖品/, /天选.*?奖励/,
         /抽奖.*?结果.*?中奖/, /您.*?中奖/, /你.*?中奖/,
     ];
     for (const p of winKeywords) {
-        if (p.test(log)) return true;
+        if (p.test(cleaned)) return true;
     }
     return false;
 }
