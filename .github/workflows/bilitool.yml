@@ -24,8 +24,8 @@ on:
   workflow_dispatch:
     inputs:
       tasks:
-        description: '任务(逗号分隔，如 Daily,LiveLottery,VipBigPoint)'
-        default: 'Daily,LiveLottery'
+        description: '任务（&分隔，如 Daily&LiveLottery&VipBigPoint；上游用 & 而非逗号，见 appsettings.json）'
+        default: 'Daily&LiveLottery'
       slot:
         description: '时段标识（外部定时触发必填，如 bil-daily-am；留空=不参与防重复锁）'
         required: false
@@ -61,9 +61,9 @@ jobs:
           else
             SLOT=""
             case "${{ github.event.schedule }}" in
-              "18 0 * * *")  SLOT=bil-daily-am; TASKS="Daily,VipBigPoint,Manga,Silver2Coin,VipPrivilege";;
+              "18 0 * * *")  SLOT=bil-daily-am; TASKS="Daily&VipBigPoint&Manga&Silver2Coin&VipPrivilege";;
               "22 3 * * *")  SLOT=bil-lot-noon; TASKS="LiveLottery";;
-              "18 10 * * *") SLOT=bil-lot-pm;   TASKS="LiveLottery,LiveFansMedal";;
+              "18 10 * * *") SLOT=bil-lot-pm;   TASKS="LiveLottery&LiveFansMedal";;
               *)             SLOT="";          TASKS="Daily";;
             esac
           fi
@@ -171,7 +171,13 @@ jobs:
           Ray_Serilog__WriteTo__3__Args__botToken:    ${{ secrets.TG_BOT_TOKEN }}
           Ray_Serilog__WriteTo__3__Args__chatId:      ${{ secrets.TG_CHAT_ID }}
           Ray_Serilog__WriteTo__9__Args__token:       ${{ secrets.PUSHPLUS_TOKEN }}
-        run: dotnet run --project "${{ steps.proj.outputs.path }}" -c Release 2>&1 | tee /tmp/task-output.log
+        run: |
+          # 注意：必须用 PIPESTATUS[0] 取 dotnet 的真实退出码——裸管道会让退出码取自 tee，
+          # 程序崩溃也会被误判为成功（2026-12-11 修复：上游 RunTasks 用 & 分隔 + 假绿堵漏）
+          dotnet run --project "${{ steps.proj.outputs.path }}" -c Release 2>&1 | tee /tmp/task-output.log
+          EXIT_CODE=${PIPESTATUS[0]}
+          echo "::notice::dotnet 退出码 $EXIT_CODE"
+          exit $EXIT_CODE
 
       # --- 飞书通知（安静模式：仅中奖/疑似cookie过期/失败才推；被防重复锁跳过的运行不推送）---
       - name: 飞书通知
