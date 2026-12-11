@@ -9,7 +9,7 @@
 > | **Docker Compose**（默认） | 有服务器/NAS | Web 管理面板、扫码登录、cookie 自动同步、实时状态页 |
 > | **GitHub Actions**（无需服务器） | 不想维护服务器 | 零运维、cookie 存 Secrets、定时自动跑、每月约 100–200 分钟额度 |
 >
-> 两种方式**扫一次码，两边共用**，均采用**类人类作息**定时，保留两个上游 GPL-3.0 更新渠道。
+> 两种方式**扫一次码，两边共用**，均采用**类人类作息**定时；两个上游源码均已固化在仓库内（防上游删库/变更），保留 GPL-3.0 协议与上游致谢。
 
 ---
 
@@ -50,7 +50,7 @@
 | 服务 | 镜像 | 作用 |
 |------|------|------|
 | `bili_tool_web` | `ghcr.io/raywangqvq/bili_tool_web`（官方） | Web 面板、扫码登录、日常任务、cookie 自动刷新 |
-| `lottery` | 本仓库自建（固化上游源码 `lottery/lottery-src/`） | 动态抽奖、中奖检测、状态页 |
+| `lottery` | 本仓库自建（固化上游源码 `lottery-src/`，与 Actions 版共用） | 动态抽奖、中奖检测、状态页 |
 | `cookie-sync` | 本仓库自建 | 把面板 cookie 同步给抽奖服务 |
 | `nginx` | `nginx:alpine` | 统一入口 |
 
@@ -155,11 +155,13 @@ Docker 版 cron 定时执行后按**安静模式**推送飞书卡片（与 Actio
 
 ## 🔄 更新（两个上游分别可控）
 
-**源码升级**：**Actions → update → Run workflow**（本仓库内置任务，无需参数）——自动拉 LotteryAutoScript 上游最新、替换 `lottery/lottery-src/`（保持上游原样）并提交。跑完后在服务器：
+## 🔄 更新（两个上游分别可控）
+
+**源码升级**：**Actions → update → Run workflow** → target 选 both / lottery / bilitool——自动拉上游最新、替换仓库根的 `lottery-src/` 与 `bilitool-src/`（两个上游均已固化，与上游删库与否无关；保持上游原样）并提交。跑完后在服务器：
 
 ```bash
 docker compose build lottery && docker compose up -d lottery
-# 回归验证：容器内 ./run-task.sh check
+# 回归验证：容器内 ./run-task.sh check；Actions 版 dispatch check / Test
 ```
 
 **面板/镜像升级**（BiliBiliToolPro 官方镜像，`BILITOOL_TAG` 锁版）：
@@ -179,12 +181,17 @@ bash scripts/update.sh
 Lottery-BiliBiliToolB-Web233/
 ├── docker-compose.yml          # 四服务编排（Docker Compose 版）
 ├── .env.example                # 环境变量模板
+├── lottery-src/                # 固化的 LotteryAutoScript 上游源码（零修改，Actions 与 Docker 共用）
+├── bilitool-src/               # 固化的 BiliBiliToolPro 上游源码（零修改；Docker 版日常任务走官方镜像，此为保底/自建源码）
+├── UPSTREAM-VERSIONS.md        # 内置上游版本基线与升级流程
 ├── .github/workflows/
 │   ├── lottery.yml             #   动态抽奖 workflow（GitHub Actions 版）
-│   └── bilitool.yml            #   B站日常任务 workflow（GitHub Actions 版）
+│   ├── bilitool.yml            #   B站日常任务 workflow（GitHub Actions 版）
+│   ├── update.yml              #   一键升级固化源码（手动触发）
+│   └── feishu-test.yml         #   飞书推送测试
 ├── nginx/default.conf          # 统一入口：/ 进面板，/lottery/ 进抽奖
 ├── lottery/                    # 抽奖服务
-│   ├── Dockerfile              #   COPY 固化的 LotteryAutoScript 源码（Docker 版）
+│   ├── Dockerfile              #   COPY 根目录 lottery-src/（Docker 版，不再 clone 上游）
 │   ├── entrypoint.sh           #   软链接配置 + cron + 状态页（Docker 版）
 │   ├── run-task.sh             #   任务包装：执行 + 日志 + 飞书推送（Docker 版）
 │   ├── status-server.js        #   极简 Express 状态页（胶水层，不侵入上游）
@@ -330,13 +337,12 @@ cron-job.org 逐步配置教程见 [docs/ACTIONS-SCHEDULE.md](./docs/ACTIONS-SCH
 
 ```
 GitHub Actions 触发
-  ├─ actions/checkout@v4          # 检出本仓库（配置模板 + inject-cookie.js）
-  ├─ git clone 上游仓库            # 每次拉最新代码（保留更新渠道）
+  ├─ actions/checkout@v4          # 检出本仓库（固化上游源码 + 配置模板 + inject-cookie.js）
   ├─ 注入 cookie（从 Secrets）     # inject-cookie.js 写入 env.js
   └─ 执行命令                      # node main.js / dotnet run
 ```
 
-本项目**不复制上游源码**，每次运行 `git clone --depth 1` 拉取上游最新代码，上游更新后下次运行自动生效。
+两个上游项目的源码**已固化在仓库内**（`lottery-src/`、`bilitool-src/`，与 Docker 版共用一份），Actions 运行时直接使用，不再 `git clone` 上游——上游删库/变更都不影响。升级走 update workflow，基线见 [UPSTREAM-VERSIONS.md](./UPSTREAM-VERSIONS.md)。
 
 ### Actions 版注意事项
 
@@ -359,9 +365,9 @@ GitHub Actions 触发
 | **LotteryAutoScript** | https://github.com/shanmiteko/LotteryAutoScript | GPL-3.0 | B 站动态抽奖助手（Node.js） |
 | **BiliBiliToolPro** | https://github.com/RayWangQvQ/BiliBiliToolPro | GPL-3.0 | B 站自动任务工具 + Web 面板（C#/.NET） |
 
-感谢两位上游作者 @shanmiteko 与 @RayWangQvQ 的工作。两个上游的更新方式：
-- BiliBiliToolPro 通过官方镜像 `ghcr.io/raywangqvq/bili_tool_web` 更新（`BILITOOL_TAG` 锁版）
-- LotteryAutoScript 源码固化在仓库内（`lottery/lottery-src/`，保留 GPL-3.0 协议与上游致谢），通过 update workflow 升级
+感谢两位上游作者 @shanmiteko 与 @RayWangQvQ 的工作。两个上游的源码均已固化在仓库内（保留 GPL-3.0 协议与上游致谢），更新方式：
+- BiliBiliToolPro：Docker 版运行走官方镜像 `ghcr.io/raywangqvq/bili_tool_web`（`BILITOOL_TAG` 锁版）；固化源码 `bilitool-src/` 为保底/自建备用
+- LotteryAutoScript：固化源码 `lottery-src/`，通过 update workflow 升级
 
 完整 GPL-3.0 协议文本见 [LICENSE](./LICENSE) 与 https://www.gnu.org/licenses/gpl-3.0.txt
 

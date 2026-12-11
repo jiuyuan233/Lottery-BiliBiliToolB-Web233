@@ -41,12 +41,13 @@ services:
   # ---------------------------------------------------------------------------
   # 2) LotteryAutoScript 动态抽奖（Node.js）
   #    上游：https://github.com/shanmiteko/LotteryAutoScript
-  #    自建镜像：使用仓库固化的上游源码（lottery/lottery-src/，升级走 update 任务）+ 极简状态页
+  #    自建镜像：使用仓库固化源码（根 lottery-src/，与 Actions 版共用一份；
+  #    升级走 update 任务）+ 极简状态页
   # ---------------------------------------------------------------------------
   lottery:
     build:
-      context: ./lottery
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: lottery/Dockerfile
     image: lottery-web233:latest
     container_name: lottery
     restart: unless-stopped

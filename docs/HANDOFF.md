@@ -20,6 +20,19 @@ B 站自动化**胶水层**：[LotteryAutoScript](https://github.com/shanmiteko/
 
 ## 3. 历次交接会话记录
 
+### 2026-12-12（第三次完善：两个上游源码全部固化——防上游删库）
+
+1. **用户决策**：「公开的也要固化，我怕哪一天上游直接删库跑路了，和私有的一样留一个升级通道就行」——固化范围从 LotteryAutoScript 扩大到 **两个上游全部源码**，且 Actions workflows 也改用内置源码（此前仅 Docker 侧固化）
+2. **落地**：
+   - 根目录新增 `lottery-src/`（LotteryAutoScript accfb8ba，9.2M）与 `bilitool-src/`（BiliBiliToolPro b7fa477，13M），均与姊妹仓 WebAction 固化版逐字节一致（diff -r 验证）；删除 `lottery/lottery-src/`（Docker 与 Actions 共用根目录一份，避免双份漂移）
+   - `docker-compose.yml`：lottery 的 build context 改为仓库根、dockerfile 指 lottery/Dockerfile；Dockerfile 内 COPY 路径加 `lottery/` 前缀（status-server/notify-feishu/run-task/crontab/entrypoint）
+   - Actions workflows：lottery.yml 删「克隆上游」步骤；bilitool.yml 上轮已固化模式（此前缺 bilitool-src 目录，本次补齐闭环）
+   - `update.yml` 直接复制 WebAction 同款（target both/lottery/bilitool，路径根 lottery-src/bilitool-src，两仓 blob sha 一致）；`UPSTREAM-VERSIONS.md` 同步为 WebAction 同款双行版本表
+   - bili_tool_web 运行仍走官方镜像（BILITOOL_TAG 锁版）；固化 bilitool-src 为保底/自建备用源码
+3. **验证**：源码 diff 逐字节一致；update.yml YAML/bash/python heredoc 语法；真机 dispatch update(both) 确认「已是最新」路径
+4. **文档**：README 七处（头部说明/服务表/更新机制/目录结构/Actions 版原理/致谢段）、docker-compose.yml 注释、本文件
+5. **注意**：fork 用户重新拉取本仓库后需 `docker compose build lottery` 一次（build context 变为仓库根）；Actions 用户无感
+
 ### 2026-12-12（第二次完善：LotteryAutoScript 源码固化进本仓库 + update 升级任务）
 
 1. **用户决策**：「我只是想要更好的控制」——上一条记录里"不固化"的判断被推翻：Dockerfile build 时 clone 上游 main 意味着 fork 用户任何时候 build 镜像，拉到的都是上游当时的状态，版本不可预测、不可复现。固化完全可行（上游 GPL-3.0，保留 LICENSE 与上游致谢即合规，本仓库已满足），用户拍板固化

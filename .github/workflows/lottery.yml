@@ -155,10 +155,8 @@ jobs:
         with:
           node-version: '18'
 
-      # --- 克隆上游 LotteryAutoScript（保留更新渠道：每次跑都拉最新）---
-      - name: 克隆 LotteryAutoScript 上游
-        if: steps.claim.outputs.claimed != 'false'
-        run: git clone --depth 1 https://github.com/shanmiteko/LotteryAutoScript.git lottery-src
+      # --- LotteryAutoScript 源码已固化在仓库根 lottery-src/（与 Docker 版共用一份）---
+      # 升级走 update workflow（见 UPSTREAM-VERSIONS.md）；上游删库/变更都不影响本仓
 
       # --- 注入 cookie（从 Secrets）与类人类作息配置 ---
       - name: 注入 cookie 与配置
