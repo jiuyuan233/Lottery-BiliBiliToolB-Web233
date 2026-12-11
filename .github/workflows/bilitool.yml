@@ -133,9 +133,9 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.claim.outputs.claimed != 'false'
 
-      - name: 克隆 BiliBiliToolPro 上游
-        if: steps.claim.outputs.claimed != 'false'
-        run: git clone --depth 1 https://github.com/RayWangQvQ/BiliBiliToolPro.git bilitool-src
+      # --- BiliBiliToolPro 源码已内置仓库 bilitool-src/（固定版本，手动升级）---
+      # 升级方法见 UPSTREAM-VERSIONS.md：拉上游新版覆盖 bilitool-src/ 并真机验证后提交
+      # （2026-12-12 起不再每次运行 clone 上游，避免上游变更直接炸掉定时任务）
 
       # --- .NET 10 SDK（上游 Dockerfile 用 sdk:10.0）---
       - name: 安装 .NET 10
@@ -162,6 +162,7 @@ jobs:
         if: steps.claim.outputs.claimed != 'false'
         continue-on-error: true
         env:
+          HUSKY: 0                                    # 源码已固化（bilitool-src/ 无 .git），跳过 husky install，否则构建失败 MSB3073
           Ray_RunTasks:                              ${{ steps.decide.outputs.tasks }}
           Ray_BiliBiliCookies__1:                     ${{ secrets.BILI_COOKIE }}
           Ray_BiliBiliCookies__2:                     ${{ secrets.BILI_COOKIE_2 }}
