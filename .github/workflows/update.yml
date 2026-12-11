@@ -1,0 +1,85 @@
+# =============================================================================
+# update —— 手动更新固化的上游源码（lottery/lottery-src，LotteryAutoScript）
+# =============================================================================
+# 作用：从上游拉最新 main，与 UPSTREAM-VERSIONS.md 记录的 commit 比对，有变化才
+#       替换固化目录（保持上游原样，仅去 .git/.github），自动更新版本表并提交。
+# 用法：Actions → update → Run workflow
+# 流程：跑完后重新 `docker compose build lottery`（fork 用户），并跑一次
+#       `./run-task.sh check` 回归验证；有异常 revert 本 commit 回滚。
+# 注意：
+#   * git add -f 必须保留——上游自己的 .gitignore（嵌套生效）会挡掉部分源码文件
+#     （如 lib/data/env.js），不加 -f 会漏文件
+#   * GITHUB_TOKEN push 不会触发其他 workflow（防递归），验证需手动进行
+#   * bili_tool_web（BiliBiliToolPro 日常任务）走官方镜像，锁版本用 .env 的
+#     BILITOOL_TAG（如 BILITOOL_TAG=v2.1.2），不在本任务范围
+# =============================================================================
+
+name: update
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # 更新源码并 push 版本记录
+
+concurrency:
+  group: update-src
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 更新 lottery/lottery-src（LotteryAutoScript）
+        env:
+          TARGET: lottery
+        run: |
+          git clone --depth 1 https://github.com/shanmiteko/LotteryAutoScript.git /tmp/las-new
+          SHA=$(git -C /tmp/las-new rev-parse HEAD)
+          DATE=$(git -C /tmp/las-new log -1 --format=%cd --date=short)
+          CUR=$(grep 'lottery/lottery-src/' UPSTREAM-VERSIONS.md | grep -oE '[0-9a-f]{40}' | head -1)
+          echo "上游最新: $SHA / 当前记录: ${CUR:-无}"
+          if [ "$SHA" = "$CUR" ]; then
+            echo "::notice::LotteryAutoScript 已是最新（$SHA），跳过"
+            exit 0
+          fi
+          rm -rf lottery/lottery-src
+          cp -r /tmp/las-new lottery/lottery-src
+          rm -rf lottery/lottery-src/.git lottery/lottery-src/.github
+          export SHA DATE
+          python3 - <<'EOF'
+          import os, io
+          sha, date = os.environ['SHA'], os.environ['DATE']
+          p = 'UPSTREAM-VERSIONS.md'
+          lines = io.open(p, encoding='utf-8').read().splitlines()
+          for i, ln in enumerate(lines):
+              if ln.startswith('| `lottery/lottery-src/` |'):
+                  parts = ln.split('|')
+                  parts[3] = f' `{sha}` '
+                  parts[4] = f' {date}（main HEAD） '
+                  parts[5] = ' ⚠️ 新版本待真机验证（build 后跑 run-task.sh check） '
+                  lines[i] = '|'.join(parts)
+          io.open(p, 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
+          print('UPSTREAM-VERSIONS.md 版本表已更新')
+          EOF
+
+      - name: 提交并推送
+        run: |
+          git add -f lottery/lottery-src UPSTREAM-VERSIONS.md
+          if git diff --cached --quiet; then
+            echo "::notice::上游无变化，源码已是最新，无需提交"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "update: LotteryAutoScript 源码更新
+
+          由 update workflow 自动拉取上游最新 main 并替换固化目录（保持原样，仅去 .git/.github）。
+          UPSTREAM-VERSIONS.md 版本表已同步更新，验证记录列改为「待真机验证」。
+          请重新 docker compose build lottery 后跑 run-task.sh check 回归验证，
+          通过后把验证记录列补上；有异常 revert 本 commit 回滚。" || true
+          git push
+          echo "::notice::已推送更新，请重新 build 镜像并跑 check 验证"

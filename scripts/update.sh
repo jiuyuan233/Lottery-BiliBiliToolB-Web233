@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 echo "=== 拉取 BiliBiliToolPro 官方镜像 ==="
 docker compose pull bili_tool_web nginx
 
-echo "=== 重新构建 lottery（克隆 LotteryAutoScript 最新源码）==="
+echo "=== 重新构建 lottery（使用固化源码 lottery/lottery-src/）==="
 docker compose build --no-cache lottery
 
 echo "=== 重启 ==="

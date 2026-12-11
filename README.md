@@ -50,7 +50,7 @@
 | 服务 | 镜像 | 作用 |
 |------|------|------|
 | `bili_tool_web` | `ghcr.io/raywangqvq/bili_tool_web`（官方） | Web 面板、扫码登录、日常任务、cookie 自动刷新 |
-| `lottery` | 本仓库自建（build 时 clone 上游） | 动态抽奖、中奖检测、状态页 |
+| `lottery` | 本仓库自建（固化上游源码 `lottery/lottery-src/`） | 动态抽奖、中奖检测、状态页 |
 | `cookie-sync` | 本仓库自建 | 把面板 cookie 同步给抽奖服务 |
 | `nginx` | `nginx:alpine` | 统一入口 |
 
@@ -153,15 +153,23 @@ Docker 版 cron 定时执行后按**安静模式**推送飞书卡片（与 Actio
 
 ---
 
-## 🔄 更新（保留两个上游更新渠道）
+## 🔄 更新（两个上游分别可控）
+
+**源码升级**：**Actions → update → Run workflow**（本仓库内置任务，无需参数）——自动拉 LotteryAutoScript 上游最新、替换 `lottery/lottery-src/`（保持上游原样）并提交。跑完后在服务器：
+
+```bash
+docker compose build lottery && docker compose up -d lottery
+# 回归验证：容器内 ./run-task.sh check
+```
+
+**面板/镜像升级**（BiliBiliToolPro 官方镜像，`BILITOOL_TAG` 锁版）：
 
 ```bash
 bash scripts/update.sh
 ```
 - **BiliBiliToolPro**：拉官方镜像 `ghcr.io/raywangqvq/bili_tool_web:latest`
-- **LotteryAutoScript**：重新 build（Dockerfile 内 `git clone` 上游最新源码）
 
-也可用 Watchtower 让面板镜像自动更新。两个上游的更新渠道均完整保留。
+版本基线与完整流程见 [UPSTREAM-VERSIONS.md](./UPSTREAM-VERSIONS.md)。
 
 ---
 
@@ -176,7 +184,7 @@ Lottery-BiliBiliToolB-Web233/
 │   └── bilitool.yml            #   B站日常任务 workflow（GitHub Actions 版）
 ├── nginx/default.conf          # 统一入口：/ 进面板，/lottery/ 进抽奖
 ├── lottery/                    # 抽奖服务
-│   ├── Dockerfile              #   build 时 clone LotteryAutoScript 上游（Docker 版）
+│   ├── Dockerfile              #   COPY 固化的 LotteryAutoScript 源码（Docker 版）
 │   ├── entrypoint.sh           #   软链接配置 + cron + 状态页（Docker 版）
 │   ├── run-task.sh             #   任务包装：执行 + 日志 + 飞书推送（Docker 版）
 │   ├── status-server.js        #   极简 Express 状态页（胶水层，不侵入上游）
@@ -351,9 +359,9 @@ GitHub Actions 触发
 | **LotteryAutoScript** | https://github.com/shanmiteko/LotteryAutoScript | GPL-3.0 | B 站动态抽奖助手（Node.js） |
 | **BiliBiliToolPro** | https://github.com/RayWangQvQ/BiliBiliToolPro | GPL-3.0 | B 站自动任务工具 + Web 面板（C#/.NET） |
 
-感谢两位上游作者 @shanmiteko 与 @RayWangQvQ 的工作。本项目保留两个上游的全部更新渠道：
-- BiliBiliToolPro 通过官方镜像 `ghcr.io/raywangqvq/bili_tool_web` 更新
-- LotteryAutoScript 通过构建时 `git clone` 上游更新
+感谢两位上游作者 @shanmiteko 与 @RayWangQvQ 的工作。两个上游的更新方式：
+- BiliBiliToolPro 通过官方镜像 `ghcr.io/raywangqvq/bili_tool_web` 更新（`BILITOOL_TAG` 锁版）
+- LotteryAutoScript 源码固化在仓库内（`lottery/lottery-src/`，保留 GPL-3.0 协议与上游致谢），通过 update workflow 升级
 
 完整 GPL-3.0 协议文本见 [LICENSE](./LICENSE) 与 https://www.gnu.org/licenses/gpl-3.0.txt
 

@@ -1,7 +1,7 @@
 # 🤝 AI 交接文档（HANDOFF）
 
 > 写给下一个接手本项目的 AI / 维护者。读完本文 + [DEVELOPMENT.md](https://github.com/jiuyuan233/Lottery-BiliBiliToolB-Web233/blob/main/docs/DEVELOPMENT.md)（仅 Web233 有，故用跨仓链接）+ [COOKIE-UPDATE.md](./COOKIE-UPDATE.md)，你应能安全接手全部维护工作。
-> 最后交接：2026-12-12（Docker 版运行方式同步完善：假绿修复 + check 推送例外）。
+> 最后交接：2026-12-12（固化 LotteryAutoScript 进本仓库 + update 升级任务；同日先完成 Docker 版假绿修复与 check 例外）。
 
 ## 1. 项目一句话
 
@@ -19,6 +19,17 @@ B 站自动化**胶水层**：[LotteryAutoScript](https://github.com/shanmiteko/
 - 定时为**双通道**：cron-job.org 外部准点触发为主 + GitHub 内置 schedule 提前 45 分钟兜底，时段**防重复锁先到先得**（同一时段绝不重复，见 [ACTIONS-SCHEDULE.md](./ACTIONS-SCHEDULE.md)）；飞书**静默时段 23:00–07:00（北京）**
 
 ## 3. 历次交接会话记录
+
+### 2026-12-12（第二次完善：LotteryAutoScript 源码固化进本仓库 + update 升级任务）
+
+1. **用户决策**：「我只是想要更好的控制」——上一条记录里"不固化"的判断被推翻：Dockerfile build 时 clone 上游 main 意味着 fork 用户任何时候 build 镜像，拉到的都是上游当时的状态，版本不可预测、不可复现。固化完全可行（上游 GPL-3.0，保留 LICENSE 与上游致谢即合规，本仓库已满足），用户拍板固化
+2. **固化范围**：仅 LotteryAutoScript——复制 WebAction 同基线源码（`accfb8ba`）进 `lottery/lottery-src/`（9.2M，去 `.git`/`.github`，`diff -r` 验证与 WebAction 固化版逐字节一致）；**bilitool 不固化**——bili_tool_web 用官方镜像，`BILITOOL_TAG` 锁版本就可控
+3. **Dockerfile 改造**：`RUN git clone` → `COPY lottery-src/ .`；apt-get 移除 git（上游运行时零 git 依赖，已 grep 实证）；`scripts/update.sh` 文案同步
+4. **update.yml**（Web233 版）：手动 dispatch → 拉上游 main → 与 UPSTREAM-VERSIONS.md sha 比对 → 有变化才替换 `lottery/lottery-src/` → 自动重写版本表 → github-actions[bot] 提交。跑完后服务器 `docker compose build lottery && up -d` + `run-task.sh check` 回归
+5. **UPSTREAM-VERSIONS.md**：Web233 版建立（基线 accfb8ba；注明 bilitool 走官方镜像锁 BILITOOL_TAG；升级流程与检查清单）
+6. **验证**：源码逐字节一致 diff、YAML/bash 语法、update 逻辑与 WebAction 版同构（行为已在 WebAction 真机验证过）
+7. **文档**：README 五处（服务表/更新机制/目录结构/致谢段/协作说明）、docker-compose.yml 注释两处、scripts/update.sh、本文件与头部日期
+8. **注意**：.github/workflows 下的 Actions workflows（lottery/bilitool）**仍是运行时 clone 模式**（fork 用户走 Actions 时保持原行为），只有 Docker 侧固化——两套运行方式并存
 
 ### 2026-12-12（Docker 版运行方式同步完善）
 

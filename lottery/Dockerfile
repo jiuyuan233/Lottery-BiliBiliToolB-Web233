@@ -2,27 +2,28 @@
 # LotteryAutoScript 容器镜像
 # 上游：https://github.com/shanmiteko/LotteryAutoScript  (Node.js, GPL-3.0)
 # -----------------------------------------------------------------------------
-# 构建策略：在镜像构建阶段 git clone 上游源码并 npm install。
-#   * 保留更新渠道：重新 `docker compose build lottery` 即拉取上游最新代码。
-#   * 不侵入上游源码：状态页/status-server.js 是外挂的胶水层，不改动上游任何文件。
+# 构建策略：上游源码已固化在仓库 lottery/lottery-src/（保持上游原样，仅去 .git/.github），
+#   构建时直接 COPY 进镜像，不再 git clone 上游——版本可预测、可复现，上游变更不会
+#   偷偷改变行为。升级：跑仓库的 update workflow（见 UPSTREAM-VERSIONS.md），跑完重新
+#   `docker compose build lottery` 即可。源码零修改，定制全走外挂胶水层/运行时注入。
 # 运行时：cron 按类人类作息定时跑 start/check，Express 状态页常驻 3000 端口。
 # =============================================================================
 FROM node:18-slim
 
 WORKDIR /app
 
-# 安装构建期与运行期系统依赖：git(克隆上游) cron(定时) ca-certificates tzdata(时区)
+# 安装运行期系统依赖：cron(定时) ca-certificates tzdata(时区)
 # 设置时区为 Asia/Shanghai，确保 crontab 里的时间按北京时间执行（非 UTC）
 ENV TZ=Asia/Shanghai
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git cron ca-certificates tini tzdata \
+    && apt-get install -y --no-install-recommends cron ca-certificates tini tzdata \
     && ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime \
     && rm -rf /var/lib/apt/lists/*
 
-# 克隆上游 LotteryAutoScript 源码并安装依赖
-# --depth 1 只拉最新提交，减小体积
-RUN git clone --depth 1 https://github.com/shanmiteko/LotteryAutoScript.git . \
-    && npm install --omit=dev
+# 使用固化的 LotteryAutoScript 源码并安装依赖
+# （源码保持上游原样；env.js / my_config.js 运行时由 cookie-sync/entrypoint 注入，不固化）
+COPY lottery-src/ .
+RUN npm install --omit=dev
 
 # 外挂胶水层：状态页 + 飞书推送 + 任务包装脚本（不侵入上游源码）
 COPY status-server.js ./status-server.js

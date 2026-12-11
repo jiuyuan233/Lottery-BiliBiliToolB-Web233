@@ -13,7 +13,8 @@
 #   * 只扫一次码 —— 在 bili_tool_web 面板扫码，cookie-sync 自动喂给 lottery
 #   * 两边 cookie 都刷新 —— bili_tool_web 自动刷新，同步脚本每 5 分钟轮询
 #   * 类人类作息 —— 抽奖/检查安排在早中晚活跃时段，避开 0-7 点睡眠期
-#   * 保留更新渠道 —— bili_tool_web 用官方镜像(pull 即更新)，lottery build 时 clone 上游
+#   * 版本可控 —— bili_tool_web 用官方镜像(BILITOOL_TAG 锁版)，lottery 用仓库固化源码
+#     （lottery/lottery-src/，升级走 update workflow，见 UPSTREAM-VERSIONS.md）
 # =============================================================================
 services:
 
@@ -40,7 +41,7 @@ services:
   # ---------------------------------------------------------------------------
   # 2) LotteryAutoScript 动态抽奖（Node.js）
   #    上游：https://github.com/shanmiteko/LotteryAutoScript
-  #    自建镜像：build 时 clone 上游源码 + 装一个极简状态页
+  #    自建镜像：使用仓库固化的上游源码（lottery/lottery-src/，升级走 update 任务）+ 极简状态页
   # ---------------------------------------------------------------------------
   lottery:
     build:
