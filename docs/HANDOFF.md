@@ -1,7 +1,7 @@
 # 🤝 AI 交接文档（HANDOFF）
 
 > 写给下一个接手本项目的 AI / 维护者。读完本文 + [DEVELOPMENT.md](https://github.com/jiuyuan233/Lottery-BiliBiliToolB-Web233/blob/main/docs/DEVELOPMENT.md)（仅 Web233 有，故用跨仓链接）+ [COOKIE-UPDATE.md](./COOKIE-UPDATE.md)，你应能安全接手全部维护工作。
-> 最后交接：2026-11-16（第三次会话：飞书推送降噪·安静模式）。
+> 最后交接：2026-12-12（Docker 版运行方式同步完善：假绿修复 + check 推送例外）。
 
 ## 1. 项目一句话
 
@@ -19,6 +19,15 @@ B 站自动化**胶水层**：[LotteryAutoScript](https://github.com/shanmiteko/
 - 定时为**双通道**：cron-job.org 外部准点触发为主 + GitHub 内置 schedule 提前 45 分钟兜底，时段**防重复锁先到先得**（同一时段绝不重复，见 [ACTIONS-SCHEDULE.md](./ACTIONS-SCHEDULE.md)）；飞书**静默时段 23:00–07:00（北京）**
 
 ## 3. 历次交接会话记录
+
+### 2026-12-12（Docker 版运行方式同步完善）
+
+1. **背景**：WebAction 侧已定型（源码固化 + update 升级任务 + 假绿堵漏 + check 推送例外），本仓库为公开 Docker 模板仓，保持运行时/构建时 clone 上游的模板定位（不固化——固化等于向公开仓复制上游全量源码）。Docker 侧的 run-task.sh 存在与 Actions 版修复前相同的假绿 bug，本次同步完善
+2. **修复 run-task.sh 假绿 bug**：原 `OUTPUT=$(node main.js ...) || true` 使 `$?` 恒为 0 → `EXIT_CODE` 永远 0 → **失败/timeout 全被吞成 success**，安静模式下任务崩溃永远不推红卡。修复：去掉 `|| true`，`set +e / set -e` 包裹取真实退出码（124=timeout 正常停止的处理保留）
+3. **check 推送例外同步**：`CMD=check` 时 `unset NOTIFY_QUIET`——每天 08:33 / 22:03 无论中奖与否都推飞书，与 Actions 版（2026-12-11 起）行为一致；start/clear 仍走安静模式
+4. **验证**：bash 语法 + 行为级 4 用例（check 成功放行 / start 失败捕获 failure / timeout 124 视为 success+日志正常停止 / start 成功保持安静），全过——假 node 模拟退出码，完整脚本仅路径适配
+5. **文档**：README 飞书推送段加 check 例外说明、本文件与头部日期
+6. **注意**：Docker 版不存在任务分隔符问题（`node main.js "$CMD"` 单命令；bilitool 侧用官方镜像，任务在 Web 面板配置，不经脚本传参）
 
 ### 2026-11-16（第三次会话）：飞书推送降噪（安静模式）
 

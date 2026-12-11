@@ -32,17 +32,21 @@ echo "" >> "$LOG"
 echo "[$TIMESTAMP] === $CMD ===" >> "$LOG"
 
 # --- 执行命令 ---
+# 注意：必须真实捕获退出码——原来的 `OUTPUT=$(...) || true` 会让 $? 恒为 0，
+# 失败/timeout 全被吞成成功（假绿），安静模式下失败永远不推红卡（2026-12-12 修复，与 Actions 版一致）
+set +e
 if [ "$TIMEOUT" -gt 0 ] 2>/dev/null; then
-    OUTPUT=$(timeout "$TIMEOUT" node main.js "$CMD" 2>&1) || true
+    OUTPUT=$(timeout "$TIMEOUT" node main.js "$CMD" 2>&1)
     EXIT_CODE=$?
     # timeout 返回 124 = 正常超时停止（不是失败）
     if [ "$EXIT_CODE" -eq 124 ]; then
         echo "[run-task] timeout ${TIMEOUT}s 到达，正常停止" >> "$LOG"
     fi
 else
-    OUTPUT=$(node main.js "$CMD" 2>&1) || true
+    OUTPUT=$(node main.js "$CMD" 2>&1)
     EXIT_CODE=$?
 fi
+set -e
 
 # 写日志
 echo "$OUTPUT" >> "$LOG"
@@ -65,6 +69,11 @@ export NOTIFY_OUTPUT=$(echo "$OUTPUT" | tail -200)
 
 # 安静模式：常规成功不推送（仅中奖/疑似cookie过期/失败才推，与 Actions 版一致）
 export NOTIFY_QUIET=1
+
+# check 任务例外：无论中奖与否都推送，绕过安静模式（与 Actions 版 2026-12-11 起一致）
+if [ "$CMD" = "check" ]; then
+    unset NOTIFY_QUIET
+fi
 
 # 调用飞书推送（失败不影响主流程）
 node /app/notify-feishu.js >/dev/null 2>&1 || true
