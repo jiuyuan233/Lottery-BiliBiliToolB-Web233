@@ -67,6 +67,14 @@ jobs:
               *)             SLOT="";          TASKS="Daily";;
             esac
           fi
+          # 输入净化（2026-12-12）：外部触发（cron-job.org）的 payload 可能仍是旧逗号分隔，
+          # 手动输入也常写逗号——统一转成上游 BiliBiliToolPro 要求的 & 分隔。
+          # 逗号会让整串被当成单个任务 code，启动即崩 Sequence contains no matching element。
+          RAW_TASKS="$TASKS"
+          TASKS=$(printf '%s' "$TASKS" | tr ',' '&' | tr -d ' ')
+          if [ "$RAW_TASKS" != "$TASKS" ]; then
+            echo "::notice::任务分隔符已自动规范化（逗号/空格→&）：$TASKS"
+          fi
           echo "tasks=$TASKS" >> "$GITHUB_OUTPUT"
           echo "slot=$SLOT"    >> "$GITHUB_OUTPUT"
           echo "::notice::本次执行任务: $TASKS（时段: ${SLOT:-手动/未指定}）"
