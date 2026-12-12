@@ -14,8 +14,12 @@ BiliBiliToolPro 面板与抽奖服务共享同一 cookie、同一端口，扫码
 
 ## 步骤
 
-1. **克隆上游源码**
+1. **获取 BiliBiliToolPro 源码**（仓库内已有固化副本 `bilitool-src/`，直接用即可；或克隆上游最新）
    ```bash
+   # 方式一：用仓库内置固化源码（推荐，与本仓 Actions 版同基线）
+   cd bilitool-src
+
+   # 方式二：克隆上游最新（实验性质，版本与本仓固化基线可能不同）
    git clone https://github.com/RayWangQvQ/BiliBiliToolPro.git
    cd BiliBiliToolPro
    ```

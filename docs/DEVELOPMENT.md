@@ -24,7 +24,7 @@
 ## 1. 项目定位与仓库关系
 
 本项目把两个独立的 B 站自动化开源项目合并为统一方案，核心价值是**胶水层**：
-不复制上游源码，只提供配置模板、cookie 桥接、定时编排和通知推送。
+两个上游的源码已**固化**在仓库内（`lottery-src/`、`bilitool-src/`，保持上游原样零修改，GPL-3.0 协议与版权声明完整保留），本仓库只维护配置模板、cookie 桥接、定时编排和通知推送；升级走 `update` workflow 一键拉上游最新（见 `UPSTREAM-VERSIONS.md`）。
 
 ```
 ┌─────────────────────────────────────────────────────┐
@@ -40,8 +40,11 @@
 │  └─────────────────┘    └──────────────────────────┘ │
 │                                                       │
 │  共享文件：my_config.example.js / env.example.js      │
-│           inject-cookie.js / notify-feishu.js         │
+│           inject-cookie.js / notify-feishu.js          │
 │           lottery.yml / bilitool.yml / feishu-test.yml │
+│           update.yml / UPSTREAM-VERSIONS.md            │
+│  固化源码：lottery-src/（accfb8ba） bilitool-src/（b7fa477）│
+│           （两仓逐字节一致，去 .git/.github，零修改）   │
 └─────────────────────────────────────────────────────┘
           │                           │
           ▼                           ▼
@@ -76,7 +79,7 @@
   - `env.js` — 账号 cookie + 推送渠道
   - `my_config.js` — 抽奖行为参数（转发间隔、关键词、AI 评论等）
 - **命令**：`node main.js start|check|clear|login|acount`
-- **更新方式**：每次运行 `git clone --depth 1` 拉最新源码
+- **更新方式**：源码固化在仓库内（`lottery-src/`，当前锁定 `accfb8ba`），跑 `update` workflow 升级
 
 ### 2.2 BiliBiliToolPro（日常任务 + Web 面板）
 
@@ -87,8 +90,8 @@
 - **配置方式**：`Ray_` 前缀环境变量（.NET 强类型配置系统）
 - **Web 面板**：Blazor Server，端口 8080，扫码登录，cookie 存 SQLite
 - **更新方式**：
-  - Docker 版：拉官方镜像 `ghcr.io/raywangqvq/bili_tool_web:latest`
-  - Actions 版：`git clone --depth 1` + `dotnet run`
+  - Docker 版：拉官方镜像 `ghcr.io/raywangqvq/bili_tool_web:latest`（`BILITOOL_TAG` 锁版）
+  - Actions 版：源码固化在仓库内（`bilitool-src/`，当前锁定 `b7fa477`），跑 `update` workflow 升级
 
 ---
 
@@ -99,8 +102,7 @@
 ```
 GitHub Actions 定时触发 (cron UTC)
   │
-  ├─ actions/checkout@v4        检出本仓库（配置模板 + 脚本）
-  ├─ git clone 上游              每次拉最新源码（保留更新渠道）
+  ├─ actions/checkout@v4        检出本仓库（固化上游源码 + 配置模板 + 脚本）
   ├─ inject-cookie.js            从 Secrets 读 cookie → 写 env.js
   ├─ cp my_config.example.js     拷贝抽奖行为配置
   ├─ npm install / dotnet setup  安装依赖
@@ -135,7 +137,7 @@ lottery (Node.js)
 | 容器 | 镜像 | 职责 |
 |------|------|------|
 | `bili_tool_web` | 官方 `ghcr.io/raywangqvq/bili_tool_web` | Web 面板、扫码、日常任务、cookie 刷新 |
-| `lottery` | 自建（build 时 clone 上游） | 动态抽奖、中奖检测、状态页 |
+| `lottery` | 自建（COPY 固化源码 `lottery-src/`，与 Actions 版共用） | 动态抽奖、中奖检测、状态页 |
 | `cookie-sync` | 自建（Python） | SQLite→env.js cookie 桥接 |
 | `nginx` | `nginx:alpine` | 统一入口 |
 
@@ -143,12 +145,18 @@ lottery (Node.js)
 
 ## 4. 核心设计决策
 
-### 决策1：不复制上游源码
+### 决策1：上游源码固化进仓库（2026-12-12 起，推翻最初的"不复制"方案）
 
-**问题**：上游持续更新，复制源码会导致版本锁定、合并冲突。
-**方案**：每次运行时 `git clone --depth 1` 拉最新源码，本仓库只维护配置模板和胶水脚本。
-**代价**：每次运行多花 ~10s 克隆时间（可接受）。
-**收益**：零合并冲突，上游更新自动生效。
+**最初的方案**：每次运行/构建时 `git clone --depth 1` 拉上游最新源码（"零合并冲突，上游更新自动生效"）。
+
+**为什么被推翻（两次事故实证）**：
+1. **假绿事故（2026-12-11）**：上游 `RunTasks` 按 `&` 分隔的约定变更，本仓库传逗号 → 任务启动即崩且被三层假绿掩盖，**日常任务静默失败一周无人知**；运行时拉上游 main = 上游任何变更直接作用于生产，无测试窗口。
+2. **版本不可预测**：Docker build 时 clone 上游 = 任何时刻 build 出的镜像取决于上游当时的状态，不可复现。
+3. **上游删库风险（用户拍板的直接原因）**：「我怕哪一天上游直接删库跑路了」——上游消失时 clone 直接失败，整个项目瘫痪。
+
+**现行方案**：两个上游源码完整固化在仓库内（`lottery-src/`、`bilitool-src/`，与 WebAction 逐字节一致），运行时零 clone；升级走 `update` workflow（拉上游最新 → sha 比对 → 有变化才替换 → 自动更新 `UPSTREAM-VERSIONS.md` → 提交），升级节奏由维护者手动控制，每次升级过一遍真机验证再上线。GPL-3.0 要求的源码提供义务天然满足（源码就在仓库里）。
+
+**铁律**：固化源码**零修改**（`diff -r` 与上游工作区逐字节一致），所有定制走运行时注入（`cp` example 配置 / `inject-cookie.js` / `Ray_*` 环境变量）+ 构建期 `HUSKY: 0`（防固化无 `.git` 导致 husky install 失败）。替换源码必须 `git add -f`（防嵌套 .gitignore 误伤漏文件）。
 
 ### 决策2：cookie 桥接而非共享存储
 
@@ -213,8 +221,8 @@ Step 3: actions/checkout@v4（锁被跳过则后续步骤全部 skip）
 Step 4: actions/setup-node@v4
   └─ 安装 Node.js 18
 
-Step 5: git clone 上游
-  └─ git clone --depth 1 https://github.com/shanmiteko/LotteryAutoScript.git lottery-src
+Step 5: （已无克隆步骤——LotteryAutoScript 源码固化在仓库根 lottery-src/，
+  checkout 即得；2026-12-12 起不再运行时 clone 上游）
 
 Step 6: 注入 cookie 与配置
   ├─ cp lottery/my_config.example.js lottery-src/my_config.js
@@ -481,15 +489,15 @@ FROM node:18-slim
 
 # 时区修复：安装 tzdata + 设置 Asia/Shanghai
 ENV TZ=Asia/Shanghai
-RUN apt-get update && apt-get install -y git cron ca-certificates tini tzdata \
+RUN apt-get update && apt-get install -y cron ca-certificates tini tzdata \
     && ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
 
-# 克隆上游源码 + 安装依赖
-RUN git clone --depth 1 https://github.com/shanmiteko/LotteryAutoScript.git . \
-    && npm install --omit=dev
+# 使用仓库固化的上游源码（lottery-src/，2026-12-12 起不再 git clone 上游）+ 安装依赖
+COPY lottery-src/ .
+RUN npm install --omit=dev
 
 # 外挂状态页（胶水层，不侵入上游）
-COPY status-server.js ./status-server.js
+COPY lottery/status-server.js ./status-server.js
 RUN npm install express --no-save
 
 # cron 定时任务
@@ -639,7 +647,7 @@ docker compose up -d                      # 启动
 
 ```bash
 docker compose pull bili_tool_web nginx  # 拉官方镜像
-docker compose build --no-cache lottery  # 重新 build（clone 上游最新）
+docker compose build --no-cache lottery  # 重新 build（用仓库固化源码；源码升级先跑 update workflow）
 docker compose up -d                      # 重启
 ```
 

@@ -1,11 +1,11 @@
 # 🤝 AI 交接文档（HANDOFF）
 
 > 写给下一个接手本项目的 AI / 维护者。读完本文 + [DEVELOPMENT.md](https://github.com/jiuyuan233/Lottery-BiliBiliToolB-Web233/blob/main/docs/DEVELOPMENT.md)（仅 Web233 有，故用跨仓链接）+ [COOKIE-UPDATE.md](./COOKIE-UPDATE.md)，你应能安全接手全部维护工作。
-> 最后交接：2026-12-12（固化 LotteryAutoScript 进本仓库 + update 升级任务；同日先完成 Docker 版假绿修复与 check 例外）。
+> 最后交接：2026-12-12（最终收尾：两上游源码全部固化 + 全量文档一致性验证，移交下一个 AI）。
 
 ## 1. 项目一句话
 
-B 站自动化**胶水层**：[LotteryAutoScript](https://github.com/shanmiteko/LotteryAutoScript)（动态抽奖，Node.js）+ [BiliBiliToolPro](https://github.com/RayWangQvQ/BiliBiliToolPro)（日常任务，C#/.NET），双模式运行（GitHub Actions / Docker Compose）。本仓库只维护配置模板、cookie 桥接、定时编排、飞书通知，**不复制上游源码**——每次运行 `git clone --depth 1` 拉上游最新。
+B 站自动化**胶水层**：[LotteryAutoScript](https://github.com/shanmiteko/LotteryAutoScript)（动态抽奖，Node.js）+ [BiliBiliToolPro](https://github.com/RayWangQvQ/BiliBiliToolPro)（日常任务，C#/.NET），双模式运行（GitHub Actions / Docker Compose）。本仓库维护配置模板、cookie 桥接、定时编排、飞书通知，并把两个上游源码**固化在仓库内**（根目录 `lottery-src/`、`bilitool-src/`，2026-12-12 起，基线与升级流程见 [UPSTREAM-VERSIONS.md](../UPSTREAM-VERSIONS.md)）——Actions 与 Docker 构建都不再 clone 上游，升级走 update workflow 手动控制。
 
 ## 2. 两仓库部署现状（重要）
 
@@ -19,6 +19,14 @@ B 站自动化**胶水层**：[LotteryAutoScript](https://github.com/shanmiteko/
 - 定时为**双通道**：cron-job.org 外部准点触发为主 + GitHub 内置 schedule 提前 45 分钟兜底，时段**防重复锁先到先得**（同一时段绝不重复，见 [ACTIONS-SCHEDULE.md](./ACTIONS-SCHEDULE.md)）；飞书**静默时段 23:00–07:00（北京）**
 
 ## 3. 历次交接会话记录
+
+### 2026-12-12（最终交接·移交下一个 AI）：全量文档验证与收尾
+
+1. **背景**：用户最后一次会话，要求把项目做完美——逐个验证 md 文档功能可用性、写好开发文档移交下一个 AI。与 WebAction 同轮执行
+2. **全量验证与修复（本仓 10 个自有 md）**：README（更新机制/目录结构/Actions 版原理/致谢段已在前几轮同步为固化架构，本轮复查无残留）；**DEVELOPMENT.md 修 6 处**——§1 项目定位「不复制上游源码」→ 固化表述、§2.1/2.2 更新方式「每次运行 clone」→ 固化+update、§3.1 架构图删 git clone 步骤、§3.2 容器表「build 时 clone」→ COPY 固化源码、§4 决策1 整段重写（「不复制」→「固化」，含两次事故推翻过程）、§6.10 update.sh 注释、Dockerfile 讲解示例同步、§1 架构图共享文件清单补 update.yml/UPSTREAM-VERSIONS.md 与固化源码；HANDOFF §1 架构描述同步；UPGRADE-BLAZOR 克隆指引改优先用内置 bilitool-src/
+3. **移交时系统状态**：两仓架构完全对齐（双上游固化、Actions 零 clone、update 同款）；bilitool.yml 两仓 blob sha 一致（输入净化补丁后 4114ce26）；run-task.sh 假绿修复 + check 例外已上线（行为级 4 用例验证）；ACTIONS_ENABLED=false 默认关闭（模板定位，无失败邮件）
+4. **给下一个 AI**：完整交接文档在 WebAction 仓 docs/HANDOFF.md（第九次会话·最终交接，含三条铁律与遗留待办）；本仓特有的开发细节见 docs/DEVELOPMENT.md（1015 行全量架构文档）；**Docker 侧升级闭环**：update workflow → `docker compose build lottery` → `run-task.sh check` 回归
+5. **本仓特有注意**：fork 用户拉取后需 `docker compose build lottery` 一次（build context 已改为仓库根）；bilitool Docker 运行走官方镜像（BILITOOL_TAG 锁版），固化 bilitool-src/ 为保底/自建备用
 
 ### 2026-12-12（第三次完善：两个上游源码全部固化——防上游删库）
 
